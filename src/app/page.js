@@ -223,17 +223,28 @@ export default function InformerchApp() {
     }
   };
 
-  const handleUpdateStock = async (prod_id, nextQty) => {
+  const handleUpdateStock = async (prod_id, currentQty, delta) => {
+    const nextQty = Number(currentQty) + delta;
     if (nextQty < 0) return;
+
+    // Langsung update angka di layar seketika
+    setProducts((prev) =>
+      prev.map((p) => (p.prod_id === prod_id ? { ...p, st_qty: nextQty } : p))
+    );
+
     try {
-      await fetch('/api/store', {
+      const res = await fetch('/api/store', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prod_id, st_qty: nextQty }),
       });
-      fetchAllData();
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Gagal mengupdate stok di database');
+      }
     } catch (err) {
-      console.error(err);
+      alert(`Gagal update stok: ${err.message}`);
+      fetchAllData();
     }
   };
 
@@ -270,13 +281,14 @@ export default function InformerchApp() {
     }
   };
 
+  // Bebas tambah ke keranjang; wajib login saat checkout
   const addToCart = (product) => {
-    if (product.st_qty <= 0) return;
+    if (Number(product.st_qty) <= 0) return;
     setOrderSuccess(null);
     setCart((prev) => {
       const existing = prev.find((item) => item.prod_id === product.prod_id);
       if (existing) {
-        if (existing.qty >= product.st_qty) return prev;
+        if (existing.qty >= Number(product.st_qty)) return prev;
         return prev.map((item) =>
           item.prod_id === product.prod_id ? { ...item, qty: item.qty + 1 } : item
         );
@@ -293,7 +305,7 @@ export default function InformerchApp() {
           if (item.prod_id === prod_id) {
             const nextQty = item.qty + delta;
             if (nextQty <= 0) return null;
-            if (nextQty > item.st_qty) return item;
+            if (nextQty > Number(item.st_qty)) return item;
             return { ...item, qty: nextQty };
           }
           return item;
@@ -654,7 +666,7 @@ export default function InformerchApp() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredProducts.map((product) => {
                   const visual = getCategoryVisual(product.cat_id);
-                  const isOut = product.st_qty <= 0;
+                  const isOut = Number(product.st_qty) <= 0;
 
                   return (
                     <div
@@ -671,7 +683,7 @@ export default function InformerchApp() {
                               className={`text-[11px] font-bold px-2.5 py-1 rounded-md ${
                                 isOut
                                   ? 'bg-red-500 text-white'
-                                  : product.st_qty <= 10
+                                  : Number(product.st_qty) <= 10
                                   ? 'bg-amber-300 text-zinc-950'
                                   : 'bg-zinc-950 text-white'
                               }`}
@@ -853,15 +865,17 @@ export default function InformerchApp() {
                       <td className="py-3 px-4">
                         <div className="flex items-center justify-center gap-2">
                           <button
-                            onClick={() => handleUpdateStock(p.prod_id, p.st_qty - 1)}
-                            className="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center font-bold"
+                            type="button"
+                            onClick={() => handleUpdateStock(p.prod_id, p.st_qty, -1)}
+                            className="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center font-bold cursor-pointer"
                           >
                             -
                           </button>
                           <span className="w-8 text-center font-mono font-bold">{p.st_qty}</span>
                           <button
-                            onClick={() => handleUpdateStock(p.prod_id, p.st_qty + 1)}
-                            className="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center font-bold"
+                            type="button"
+                            onClick={() => handleUpdateStock(p.prod_id, p.st_qty, 1)}
+                            className="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center font-bold cursor-pointer"
                           >
                             +
                           </button>
