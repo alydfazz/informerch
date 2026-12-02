@@ -30,7 +30,7 @@ export default function InformerchApp() {
   const [currentUser, setCurrentUser] = useState(null); // { role: 'CUSTOMER'|'EMPLOYEE', id, name, email, address }
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  // State Form Login / Register (Kosong secara default)
+  // State Form Login / Register
   const [authMode, setAuthMode] = useState('LOGIN'); // LOGIN | REGISTER
   const [loginRole, setLoginRole] = useState('CUSTOMER'); // CUSTOMER | EMPLOYEE
   const [authEmail, setAuthEmail] = useState('');
@@ -237,12 +237,8 @@ export default function InformerchApp() {
     }
   };
 
-  // Keranjang khusus user yang sudah login
+  // Bebas tambah ke keranjang; wajib login saat checkout
   const addToCart = (product) => {
-    if (!currentUser) {
-      openLoginModal();
-      return;
-    }
     if (product.st_qty <= 0) return;
     setOrderSuccess(null);
     setCart((prev) => {
@@ -357,6 +353,15 @@ export default function InformerchApp() {
     return matchCat && matchSearch;
   });
 
+  const displayedOrders =
+    currentUser?.role === 'CUSTOMER'
+      ? orders.filter(
+          (ord) =>
+            ord.order_type === 'ONLINE' &&
+            String(ord.cust_id) === String(currentUser.id)
+        )
+      : orders;
+
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-zinc-900 selection:bg-lime-300 selection:text-zinc-950 font-sans">
       {/* Top Navbar */}
@@ -371,22 +376,8 @@ export default function InformerchApp() {
             </span>
           </div>
 
-          {/* Navigasi Tab: Orders & Produk hanya tampil untuk EMPLOYEE */}
-          <div className="flex items-center gap-1 bg-zinc-200/70 p-1 rounded-full">
-            <button
-              onClick={() => setActiveTab('STORE')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
-                activeTab === 'STORE'
-                  ? 'bg-zinc-950 text-white'
-                  : 'text-zinc-600 hover:text-zinc-950'
-              }`}
-            >
-              <Store className="w-3.5 h-3.5" />
-              <span>Catalog</span>
-            </button>
-
-           {/* Navigasi Tab di tengah: Hanya muncul jika login sebagai EMPLOYEE */}
-          {currentUser?.role === 'EMPLOYEE' && (
+          {/* Navigasi Tab: Muncul saat user sudah login */}
+          {currentUser && (
             <div className="flex items-center gap-1 bg-zinc-200/70 p-1 rounded-full">
               <button
                 onClick={() => setActiveTab('STORE')}
@@ -400,17 +391,19 @@ export default function InformerchApp() {
                 <span>Catalog</span>
               </button>
 
-              <button
-                onClick={() => setActiveTab('INVENTORY')}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
-                  activeTab === 'INVENTORY'
-                    ? 'bg-zinc-950 text-white'
-                    : 'text-zinc-600 hover:text-zinc-950'
-                }`}
-              >
-                <Boxes className="w-3.5 h-3.5" />
-                <span>Produk & Stok</span>
-              </button>
+              {currentUser.role === 'EMPLOYEE' && (
+                <button
+                  onClick={() => setActiveTab('INVENTORY')}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
+                    activeTab === 'INVENTORY'
+                      ? 'bg-zinc-950 text-white'
+                      : 'text-zinc-600 hover:text-zinc-950'
+                  }`}
+                >
+                  <Boxes className="w-3.5 h-3.5" />
+                  <span>Produk & Stok</span>
+                </button>
+              )}
 
               <button
                 onClick={() => setActiveTab('HISTORY')}
@@ -421,57 +414,58 @@ export default function InformerchApp() {
                 }`}
               >
                 <ReceiptText className="w-3.5 h-3.5" />
-                <span>Orders ({orders.length})</span>
+                <span>
+                  {currentUser.role === 'CUSTOMER'
+                    ? `Pesanan Saya (${displayedOrders.length})`
+                    : `Orders (${displayedOrders.length})`}
+                </span>
               </button>
             </div>
           )}
-          </div>
 
+          {/* Kanan Navbar: Akun/Login & Keranjang */}
           <div className="flex items-center gap-2">
             {currentUser ? (
-              <>
-                <div className="flex items-center gap-2 bg-white border border-zinc-200 pl-3 pr-1.5 py-1 rounded-full">
-                  <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                      currentUser.role === 'EMPLOYEE'
-                        ? 'bg-amber-300 text-zinc-950'
-                        : 'bg-lime-300 text-zinc-950'
-                    }`}
-                  >
-                    {currentUser.role}
-                  </span>
-                  <span className="text-xs font-bold max-w-[110px] truncate hidden sm:inline">
-                    {currentUser.name}
-                  </span>
-                  <button
-                    onClick={handleLogout}
-                    title="Logout"
-                    className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-500 hover:text-red-600 transition"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {/* Tombol Keranjang khusus yang sudah login */}
-                <button
-                  onClick={() => setIsCartOpen(true)}
-                  className="flex items-center gap-2 bg-zinc-950 text-white px-3.5 py-2 rounded-full text-sm font-medium hover:bg-zinc-800 transition active:scale-95"
+              <div className="flex items-center gap-2 bg-white border border-zinc-200 pl-3 pr-1.5 py-1 rounded-full">
+                <span
+                  className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                    currentUser.role === 'EMPLOYEE'
+                      ? 'bg-amber-300 text-zinc-950'
+                      : 'bg-lime-300 text-zinc-950'
+                  }`}
                 >
-                  <ShoppingBag className="w-4 h-4 text-lime-300" />
-                  <span className="bg-lime-300 text-zinc-950 text-xs font-bold px-2 py-0.5 rounded-full">
-                    {totalItems}
-                  </span>
+                  {currentUser.role}
+                </span>
+                <span className="text-xs font-bold max-w-[110px] truncate hidden sm:inline">
+                  {currentUser.name}
+                </span>
+                <button
+                  onClick={handleLogout}
+                  title="Logout"
+                  className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-500 hover:text-red-600 transition"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
                 </button>
-              </>
+              </div>
             ) : (
               <button
                 onClick={openLoginModal}
-                className="flex items-center gap-1.5 bg-zinc-950 text-lime-300 px-4 py-2 rounded-full text-xs font-bold hover:bg-zinc-800 transition"
+                className="flex items-center gap-1.5 bg-white border border-zinc-300 text-zinc-900 px-3.5 py-2 rounded-full text-xs font-bold hover:border-zinc-950 transition"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Login</span>
               </button>
             )}
+
+            <button
+              onClick={() => setIsCartOpen(true)}
+              className="flex items-center gap-2 bg-zinc-950 text-white px-3.5 py-2 rounded-full text-sm font-medium hover:bg-zinc-800 transition active:scale-95"
+            >
+              <ShoppingBag className="w-4 h-4 text-lime-300" />
+              <span className="bg-lime-300 text-zinc-950 text-xs font-bold px-2 py-0.5 rounded-full">
+                {totalItems}
+              </span>
+            </button>
           </div>
         </div>
       </nav>
@@ -520,7 +514,7 @@ export default function InformerchApp() {
                       className="inline-flex items-center gap-2 bg-zinc-900 border border-zinc-700 text-white font-semibold text-sm px-5 py-3.5 rounded-full hover:border-lime-300 transition"
                     >
                       <LogIn className="w-4 h-4 text-lime-300" />
-                      <span>Login untuk Belanja</span>
+                      <span>Login untuk Checkout</span>
                     </button>
                   )}
                 </div>
@@ -686,7 +680,7 @@ export default function InformerchApp() {
                           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-zinc-950 text-white hover:bg-lime-300 hover:text-zinc-950 disabled:bg-zinc-200 disabled:text-zinc-400 disabled:cursor-not-allowed transition-colors"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>{isOut ? 'Habis' : currentUser ? 'Add' : 'Login to Buy'}</span>
+                          <span>{isOut ? 'Habis' : 'Add'}</span>
                         </button>
                       </div>
                     </div>
@@ -850,14 +844,20 @@ export default function InformerchApp() {
         </main>
       )}
 
-      {/* Tab Orders: Khusus EMPLOYEE */}
-      {activeTab === 'HISTORY' && currentUser?.role === 'EMPLOYEE' && (
+      {/* Tab Riwayat Pesanan: Customer (Pesanan Saya) & Employee (Semua Transaksi) */}
+      {activeTab === 'HISTORY' && currentUser && (
         <main className="max-w-7xl mx-auto px-5 py-10 pb-24">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
-              <h2 className="text-2xl font-black tracking-tight">REKAP TRANSAKSI DATABASE</h2>
+              <h2 className="text-2xl font-black tracking-tight">
+                {currentUser.role === 'CUSTOMER'
+                  ? 'RIWAYAT PESANAN SAYA'
+                  : 'REKAP TRANSAKSI DATABASE'}
+              </h2>
               <p className="text-xs text-zinc-500">
-                Data real-time hasil JOIN tabel orders, customer, employee, payment, dan shipment
+                {currentUser.role === 'CUSTOMER'
+                  ? `Menampilkan riwayat transaksi milik ${currentUser.name}`
+                  : 'Data real-time seluruh transaksi online dan kasir'}
               </p>
             </div>
             <button
@@ -868,62 +868,82 @@ export default function InformerchApp() {
             </button>
           </div>
 
-          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-zinc-950 text-white text-[11px] uppercase tracking-wider">
-                    <th className="py-3.5 px-4">ID</th>
-                    <th className="py-3.5 px-4">Tipe</th>
-                    <th className="py-3.5 px-4">Customer / Employee</th>
-                    <th className="py-3.5 px-4">Metode</th>
-                    <th className="py-3.5 px-4">Total</th>
-                    <th className="py-3.5 px-4">Status Order</th>
-                    <th className="py-3.5 px-4">Pengiriman</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100 text-sm">
-                  {orders.map((ord) => (
-                    <tr key={ord.order_id} className="hover:bg-zinc-50">
-                      <td className="py-3.5 px-4 font-mono font-bold">#{ord.order_id}</td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                            ord.order_type === 'ONLINE'
-                              ? 'bg-indigo-100 text-indigo-800'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {ord.order_type}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {ord.order_type === 'ONLINE' ? (
-                          <span className="font-semibold">{ord.cust_name}</span>
-                        ) : (
-                          <span className="font-semibold text-zinc-600">
-                            Kasir: {ord.emp_name}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-zinc-600">{ord.met_name || '-'}</td>
-                      <td className="py-3.5 px-4 font-bold">
-                        Rp {Number(ord.pay_sum || 0).toLocaleString('id-ID')}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700">
-                          {ord.order_status}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-zinc-500">
-                        {ord.ship_courier ? `${ord.ship_courier} (${ord.ship_status})` : 'Langsung di Stand'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {displayedOrders.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-zinc-200 p-14 text-center">
+              <ReceiptText className="w-10 h-10 text-zinc-300 mx-auto mb-3 stroke-[1.5]" />
+              <p className="text-sm font-extrabold text-zinc-900">Belum ada riwayat pesanan</p>
+              <p className="text-xs text-zinc-500 mt-1 mb-5">
+                Pesanan yang kamu checkout akan otomatis muncul di halaman ini.
+              </p>
+              <button
+                onClick={() => setActiveTab('STORE')}
+                className="px-5 py-2.5 bg-zinc-950 text-lime-300 text-xs font-bold rounded-full hover:bg-zinc-800 transition"
+              >
+                Mulai Belanja
+              </button>
             </div>
-          </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-zinc-950 text-white text-[11px] uppercase tracking-wider">
+                      <th className="py-3.5 px-4">ID</th>
+                      <th className="py-3.5 px-4">Tipe</th>
+                      <th className="py-3.5 px-4">
+                        {currentUser.role === 'CUSTOMER' ? 'Pemesan' : 'Customer / Employee'}
+                      </th>
+                      <th className="py-3.5 px-4">Metode</th>
+                      <th className="py-3.5 px-4">Total</th>
+                      <th className="py-3.5 px-4">Status Order</th>
+                      <th className="py-3.5 px-4">Pengiriman</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 text-sm">
+                    {displayedOrders.map((ord) => (
+                      <tr key={ord.order_id} className="hover:bg-zinc-50">
+                        <td className="py-3.5 px-4 font-mono font-bold">#{ord.order_id}</td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                              ord.order_type === 'ONLINE'
+                                ? 'bg-indigo-100 text-indigo-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {ord.order_type}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          {ord.order_type === 'ONLINE' ? (
+                            <span className="font-semibold">{ord.cust_name}</span>
+                          ) : (
+                            <span className="font-semibold text-zinc-600">
+                              Kasir: {ord.emp_name}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-zinc-600">{ord.met_name || '-'}</td>
+                        <td className="py-3.5 px-4 font-bold">
+                          Rp {Number(ord.pay_sum || 0).toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700">
+                            {ord.order_status}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-zinc-500">
+                          {ord.ship_courier
+                            ? `${ord.ship_courier} (${ord.ship_status})`
+                            : 'Langsung di Stand'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </main>
       )}
 
@@ -1123,8 +1143,8 @@ export default function InformerchApp() {
         </div>
       )}
 
-      {/* Slide-Over Cart Drawer: Khusus yang sudah login */}
-      {isCartOpen && currentUser && (
+      {/* Slide-Over Cart Drawer */}
+      {isCartOpen && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div
             onClick={() => setIsCartOpen(false)}
@@ -1212,71 +1232,89 @@ export default function InformerchApp() {
                     ))}
                   </div>
 
-                  <form id="checkout-form" onSubmit={handleCheckout} className="space-y-4 pt-4 border-t border-zinc-200">
-                    <div className="bg-zinc-100 p-3 rounded-xl flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase text-zinc-400 block">
-                          Akun Aktif ({currentUser.role})
-                        </span>
-                        <span className="text-sm font-bold text-zinc-950">{currentUser.name}</span>
-                      </div>
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-zinc-950 text-lime-300">
-                        MODE {orderType}
-                      </span>
+                  {!currentUser ? (
+                    <div className="bg-zinc-100 border border-zinc-200 p-4 rounded-2xl text-center space-y-3">
+                      <p className="text-xs font-semibold text-zinc-700">
+                        Login terlebih dahulu untuk menyelesaikan pesanan dan memilih metode pembayaran.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsCartOpen(false);
+                          openLoginModal();
+                        }}
+                        className="w-full py-3 bg-zinc-950 text-lime-300 text-xs font-bold uppercase tracking-wider rounded-xl hover:bg-zinc-800 transition"
+                      >
+                        Login untuk Checkout
+                      </button>
                     </div>
+                  ) : (
+                    <form id="checkout-form" onSubmit={handleCheckout} className="space-y-4 pt-4 border-t border-zinc-200">
+                      <div className="bg-zinc-100 p-3 rounded-xl flex items-center justify-between">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase text-zinc-400 block">
+                            Akun Aktif ({currentUser.role})
+                          </span>
+                          <span className="text-sm font-bold text-zinc-950">{currentUser.name}</span>
+                        </div>
+                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-zinc-950 text-lime-300">
+                          MODE {orderType}
+                        </span>
+                      </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
-                          Payment Method
-                        </label>
-                        <select
-                          value={selectedMethod}
-                          onChange={(e) => setSelectedMethod(e.target.value)}
-                          className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm font-medium"
-                          required
-                        >
-                          {paymentMethods.map((m) => (
-                            <option key={m.met_id} value={m.met_id}>
-                              {m.met_name}
-                            </option>
-                          ))}
-                        </select>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
+                            Payment Method
+                          </label>
+                          <select
+                            value={selectedMethod}
+                            onChange={(e) => setSelectedMethod(e.target.value)}
+                            className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm font-medium"
+                            required
+                          >
+                            {paymentMethods.map((m) => (
+                              <option key={m.met_id} value={m.met_id}>
+                                {m.met_name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {orderType === 'ONLINE' && (
+                          <div>
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
+                              Courier
+                            </label>
+                            <select
+                              value={shipCourier}
+                              onChange={(e) => setShipCourier(e.target.value)}
+                              className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm font-medium"
+                            >
+                              <option value="COD">COD Kampus</option>
+                              <option value="J&T Express">J&T Express</option>
+                              <option value="JNE">JNE</option>
+                            </select>
+                          </div>
+                        )}
                       </div>
 
                       {orderType === 'ONLINE' && (
                         <div>
                           <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
-                            Courier
+                            Shipping Address
                           </label>
-                          <select
-                            value={shipCourier}
-                            onChange={(e) => setShipCourier(e.target.value)}
-                            className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm font-medium"
-                          >
-                            <option value="COD">COD Kampus</option>
-                            <option value="J&T Express">J&T Express</option>
-                            <option value="JNE">JNE</option>
-                          </select>
+                          <input
+                            type="text"
+                            value={shipAddress}
+                            onChange={(e) => setShipAddress(e.target.value)}
+                            className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
+                            required
+                          />
                         </div>
                       )}
-                    </div>
-
-                    {orderType === 'ONLINE' && (
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
-                          Shipping Address
-                        </label>
-                        <input
-                          type="text"
-                          value={shipAddress}
-                          onChange={(e) => setShipAddress(e.target.value)}
-                          className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
-                          required
-                        />
-                      </div>
-                    )}
-                  </form>
+                    </form>
+                  )}
                 </>
               )}
             </div>
@@ -1291,14 +1329,27 @@ export default function InformerchApp() {
                     Rp {totalAmount.toLocaleString('id-ID')}
                   </span>
                 </div>
-                <button
-                  type="submit"
-                  form="checkout-form"
-                  disabled={submitting}
-                  className="w-full py-3.5 bg-zinc-950 text-lime-300 font-bold text-sm uppercase tracking-wider rounded-xl hover:bg-zinc-800 disabled:bg-zinc-300 disabled:text-zinc-500 transition"
-                >
-                  {submitting ? 'Processing Order...' : 'Confirm & Checkout'}
-                </button>
+                {currentUser ? (
+                  <button
+                    type="submit"
+                    form="checkout-form"
+                    disabled={submitting}
+                    className="w-full py-3.5 bg-zinc-950 text-lime-300 font-bold text-sm uppercase tracking-wider rounded-xl hover:bg-zinc-800 disabled:bg-zinc-300 disabled:text-zinc-500 transition"
+                  >
+                    {submitting ? 'Processing Order...' : 'Confirm & Checkout'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCartOpen(false);
+                      openLoginModal();
+                    }}
+                    className="w-full py-3.5 bg-zinc-950 text-lime-300 font-bold text-sm uppercase tracking-wider rounded-xl hover:bg-zinc-800 transition"
+                  >
+                    Login untuk Checkout
+                  </button>
+                )}
               </div>
             )}
           </div>
