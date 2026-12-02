@@ -961,44 +961,68 @@ export default function InformerchApp() {
                         <td className="py-3.5 px-4 font-bold">
                           Rp {Number(ord.pay_sum || 0).toLocaleString('id-ID')}
                         </td>
+                        
                         <td className="py-3.5 px-4">
                           {currentUser.role === 'EMPLOYEE' ? (
                             <select
-                              value={ord.order_status || 'PENDING'}
+                              value={ord.order_status || 'DIPROSES'}
                               onChange={(e) =>
                                 handleUpdateOrderStatus(ord.order_id, e.target.value, null)
                               }
                               className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border cursor-pointer focus:outline-none ${
-                                ord.order_status === 'COMPLETED'
+                                ord.order_status === 'SELESAI'
                                   ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                                  : ord.order_status === 'PAID'
-                                  ? 'bg-sky-100 text-sky-800 border-sky-300'
-                                  : ord.order_status === 'CANCELLED'
+                                  : ord.order_status === 'DIBATALKAN'
                                   ? 'bg-red-100 text-red-800 border-red-300'
-                                  : 'bg-amber-100 text-amber-800 border-amber-300'
+                                  : 'bg-sky-100 text-sky-800 border-sky-300'
                               }`}
                             >
-                              <option value="PENDING">PENDING</option>
-                              <option value="PAID">PAID</option>
-                              <option value="COMPLETED">COMPLETED (SELESAI)</option>
-                              <option value="CANCELLED">CANCELLED</option>
+                              <option value="DIPROSES">DIPROSES</option>
+                              <option value="SELESAI">SELESAI</option>
+                              <option value="DIBATALKAN">DIBATALKAN</option>
                             </select>
                           ) : (
                             <span
                               className={`text-xs font-semibold px-2.5 py-1 rounded-md ${
-                                ord.order_status === 'COMPLETED'
+                                ord.order_status === 'SELESAI'
                                   ? 'bg-emerald-100 text-emerald-800'
-                                  : ord.order_status === 'PAID'
-                                  ? 'bg-sky-100 text-sky-800'
-                                  : ord.order_status === 'CANCELLED'
+                                  : ord.order_status === 'DIBATALKAN'
                                   ? 'bg-red-100 text-red-800'
-                                  : 'bg-amber-100 text-amber-800'
+                                  : 'bg-sky-100 text-sky-800'
                               }`}
                             >
                               {ord.order_status}
                             </span>
                           )}
                         </td>
+
+                        <td className="py-3.5 px-4 text-xs text-zinc-500">
+                          {ord.ship_courier ? (
+                            currentUser.role === 'EMPLOYEE' ? (
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold text-zinc-700">
+                                  {ord.ship_courier}:
+                                </span>
+                                <select
+                                  value={ord.ship_status || 'DIPROSES'}
+                                  onChange={(e) =>
+                                    handleUpdateOrderStatus(ord.order_id, null, e.target.value)
+                                  }
+                                  className="bg-zinc-100 border border-zinc-200 rounded-md px-2 py-1 text-xs font-semibold text-zinc-800 cursor-pointer"
+                                >
+                                  <option value="DIPROSES">DIPROSES</option>
+                                  <option value="DIKIRIM">DIKIRIM</option>
+                                  <option value="DITERIMA">DITERIMA</option>
+                                </select>
+                              </div>
+                            ) : (
+                              `${ord.ship_courier} (${ord.ship_status})`
+                            )
+                          ) : (
+                            'Langsung di Stand'
+                          )}
+                        </td>
+
                         <td className="py-3.5 px-4 text-xs text-zinc-500">
                           {ord.ship_courier ? (
                             currentUser.role === 'EMPLOYEE' ? (

@@ -7,6 +7,7 @@ export async function GET() {
       SELECT 
         o.order_id,
         o.cust_id,
+        o.order_date,
         o.order_type,
         o.order_status,
         c.cust_name,
@@ -51,26 +52,28 @@ export async function POST(request) {
 
     await connection.beginTransaction();
 
-    // 1. Insert ke tabel orders
+    // 1. Insert ke tabel orders sesuai skema asli (order_date, DIPROSES/SELESAI)
+    const initialOrderStatus = order_type === 'KASIR' ? 'SELESAI' : 'DIPROSES';
     const [orderResult] = await connection.query(
-      `INSERT INTO orders (cust_id, emp_id, order_type, order_status)
-       VALUES (?, ?, ?, 'PAID')`,
+      `INSERT INTO orders (cust_id, emp_id, order_date, order_type, order_status)
+       VALUES (?, ?, NOW(), ?, ?)`,
       [
         order_type === 'ONLINE' ? cust_id : null,
         order_type === 'KASIR' ? emp_id : null,
         order_type,
+        initialOrderStatus,
       ]
     );
     const orderId = orderResult.insertId;
 
-    // 2. Insert ke order_detail & kurangi stok
+    // 2. Insert ke order_detail menggunakan kolom asli: od_qty & od_unit_price
     let totalAmount = 0;
     for (const item of items) {
       const subtotal = Number(item.prod_price) * Number(item.qty);
       totalAmount += subtotal;
 
       await connection.query(
-        `INSERT INTO order_detail (order_id, prod_id, qty, unit_price)
+        `INSERT INTO order_detail (order_id, prod_id, od_qty, od_unit_price)
          VALUES (?, ?, ?, ?)`,
         [orderId, item.prod_id, item.qty, item.prod_price]
       );
@@ -81,18 +84,19 @@ export async function POST(request) {
       );
     }
 
-    // 3. Insert ke tabel payment
+    // 3. Insert ke tabel payment (pay_status = 'BERHASIL')
+    const payRef = `TRX-${Date.now()}`;
     await connection.query(
-      `INSERT INTO payment (order_id, met_id, pay_sum, pay_status)
-       VALUES (?, ?, ?, 'SUCCESS')`,
-      [orderId, met_id, totalAmount]
+      `INSERT INTO payment (order_id, met_id, pay_date, pay_sum, pay_status, pay_reference)
+       VALUES (?, ?, NOW(), ?, 'BERHASIL', ?)`,
+      [orderId, met_id, totalAmount, payRef]
     );
 
-    // 4. Jika ONLINE, insert ke tabel shipment
+    // 4. Jika ONLINE, insert ke tabel shipment (ship_status = 'DIPROSES')
     if (order_type === 'ONLINE') {
       await connection.query(
-        `INSERT INTO shipment (order_id, ship_courier, ship_address, ship_city, ship_status)
-         VALUES (?, ?, ?, ?, 'PROCESSED')`,
+        `INSERT INTO shipment (order_id, ship_courier, ship_address, ship_city, ship_zip, ship_date, ship_status)
+         VALUES (?, ?, ?, ?, '53371', CURDATE(), 'DIPROSES')`,
         [orderId, ship_courier || 'COD', ship_address || '-', ship_city || 'Purbalingga']
       );
     }
