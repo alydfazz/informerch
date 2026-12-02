@@ -238,7 +238,6 @@ export default function InformerchApp() {
   };
 
   const handleUpdateOrderStatus = async (order_id, newOrderStatus, newShipStatus) => {
-    // Langsung ubah tampilan di layar seketika
     setOrders((prev) =>
       prev.map((ord) =>
         ord.order_id === order_id
@@ -267,11 +266,10 @@ export default function InformerchApp() {
       }
     } catch (err) {
       alert(`Gagal update status: ${err.message}`);
-      fetchAllData(); // Kembalikan ke data asli jika database menolak
+      fetchAllData();
     }
   };
 
-  // Bebas tambah ke keranjang; wajib login saat checkout
   const addToCart = (product) => {
     if (product.st_qty <= 0) return;
     setOrderSuccess(null);
@@ -410,7 +408,7 @@ export default function InformerchApp() {
             </span>
           </div>
 
-          {/* Navigasi Tab: Muncul saat user sudah login */}
+          {/* Navigasi Tab */}
           {currentUser && (
             <div className="flex items-center gap-1 bg-zinc-200/70 p-1 rounded-full">
               <button
@@ -457,7 +455,7 @@ export default function InformerchApp() {
             </div>
           )}
 
-          {/* Kanan Navbar: Akun/Login & Keranjang */}
+          {/* Kanan Navbar */}
           <div className="flex items-center gap-2">
             {currentUser ? (
               <div className="flex items-center gap-2 bg-white border border-zinc-200 pl-3 pr-1.5 py-1 rounded-full">
@@ -961,7 +959,6 @@ export default function InformerchApp() {
                         <td className="py-3.5 px-4 font-bold">
                           Rp {Number(ord.pay_sum || 0).toLocaleString('id-ID')}
                         </td>
-                        
                         <td className="py-3.5 px-4">
                           {currentUser.role === 'EMPLOYEE' ? (
                             <select
@@ -995,7 +992,6 @@ export default function InformerchApp() {
                             </span>
                           )}
                         </td>
-
                         <td className="py-3.5 px-4 text-xs text-zinc-500">
                           {ord.ship_courier ? (
                             currentUser.role === 'EMPLOYEE' ? (
@@ -1013,33 +1009,6 @@ export default function InformerchApp() {
                                   <option value="DIPROSES">DIPROSES</option>
                                   <option value="DIKIRIM">DIKIRIM</option>
                                   <option value="DITERIMA">DITERIMA</option>
-                                </select>
-                              </div>
-                            ) : (
-                              `${ord.ship_courier} (${ord.ship_status})`
-                            )
-                          ) : (
-                            'Langsung di Stand'
-                          )}
-                        </td>
-
-                        <td className="py-3.5 px-4 text-xs text-zinc-500">
-                          {ord.ship_courier ? (
-                            currentUser.role === 'EMPLOYEE' ? (
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-zinc-700">
-                                  {ord.ship_courier}:
-                                </span>
-                                <select
-                                  value={ord.ship_status || 'PROCESSED'}
-                                  onChange={(e) =>
-                                    handleUpdateOrderStatus(ord.order_id, null, e.target.value)
-                                  }
-                                  className="bg-zinc-100 border border-zinc-200 rounded-md px-2 py-1 text-xs font-semibold text-zinc-800 cursor-pointer"
-                                >
-                                  <option value="PROCESSED">PROCESSED</option>
-                                  <option value="SHIPPED">SHIPPED</option>
-                                  <option value="DELIVERED">DELIVERED</option>
                                 </select>
                               </div>
                             ) : (
