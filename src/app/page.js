@@ -385,33 +385,46 @@ export default function InformerchApp() {
               <span>Catalog</span>
             </button>
 
-            {currentUser?.role === 'EMPLOYEE' && (
-              <>
-                <button
-                  onClick={() => setActiveTab('INVENTORY')}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
-                    activeTab === 'INVENTORY'
-                      ? 'bg-zinc-950 text-white'
-                      : 'text-zinc-600 hover:text-zinc-950'
-                  }`}
-                >
-                  <Boxes className="w-3.5 h-3.5" />
-                  <span>Produk & Stok</span>
-                </button>
+           {/* Navigasi Tab di tengah: Hanya muncul jika login sebagai EMPLOYEE */}
+          {currentUser?.role === 'EMPLOYEE' && (
+            <div className="flex items-center gap-1 bg-zinc-200/70 p-1 rounded-full">
+              <button
+                onClick={() => setActiveTab('STORE')}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
+                  activeTab === 'STORE'
+                    ? 'bg-zinc-950 text-white'
+                    : 'text-zinc-600 hover:text-zinc-950'
+                }`}
+              >
+                <Store className="w-3.5 h-3.5" />
+                <span>Catalog</span>
+              </button>
 
-                <button
-                  onClick={() => setActiveTab('HISTORY')}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
-                    activeTab === 'HISTORY'
-                      ? 'bg-zinc-950 text-white'
-                      : 'text-zinc-600 hover:text-zinc-950'
-                  }`}
-                >
-                  <ReceiptText className="w-3.5 h-3.5" />
-                  <span>Orders ({orders.length})</span>
-                </button>
-              </>
-            )}
+              <button
+                onClick={() => setActiveTab('INVENTORY')}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
+                  activeTab === 'INVENTORY'
+                    ? 'bg-zinc-950 text-white'
+                    : 'text-zinc-600 hover:text-zinc-950'
+                }`}
+              >
+                <Boxes className="w-3.5 h-3.5" />
+                <span>Produk & Stok</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('HISTORY')}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
+                  activeTab === 'HISTORY'
+                    ? 'bg-zinc-950 text-white'
+                    : 'text-zinc-600 hover:text-zinc-950'
+                }`}
+              >
+                <ReceiptText className="w-3.5 h-3.5" />
+                <span>Orders ({orders.length})</span>
+              </button>
+            </div>
+          )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -514,11 +527,22 @@ export default function InformerchApp() {
               </div>
 
               <div className="hidden lg:block absolute right-10 bottom-10 text-right opacity-20 select-none pointer-events-none">
-                <p className="font-mono text-7xl font-black tracking-tighter">INFO</p>
-                <p className="font-mono text-5xl font-black tracking-tighter">2026//ID</p>
+                <p className="font-mono text-7xl font-black tracking-tighter">INFOR</p>
+                <p className="font-mono text-5xl font-black tracking-tighter">2026//IF</p>
               </div>
             </div>
           </section>
+
+          {/* Marquee Ticker */}
+          <div className="border-y border-zinc-200 bg-white py-3 overflow-hidden mb-10">
+            <div className="animate-marquee flex gap-8 text-xs font-bold uppercase tracking-widest text-zinc-400">
+              {Array(6)
+                .fill('INFORMERCH OFFICIAL STORE • INFOR 2026 EDITION • KORSA & APPAREL • REALTIME MYSQL STOCK •')
+                .map((text, idx) => (
+                  <span key={idx}>{text}</span>
+                ))}
+            </div>
+          </div>
 
           {/* Catalog Section */}
           <main id="catalog" className="max-w-7xl mx-auto px-5 pb-24">
