@@ -238,6 +238,19 @@ export default function InformerchApp() {
   };
 
   const handleUpdateOrderStatus = async (order_id, newOrderStatus, newShipStatus) => {
+    // Langsung ubah tampilan di layar seketika
+    setOrders((prev) =>
+      prev.map((ord) =>
+        ord.order_id === order_id
+          ? {
+              ...ord,
+              order_status: newOrderStatus || ord.order_status,
+              ship_status: newShipStatus || ord.ship_status,
+            }
+          : ord
+      )
+    );
+
     try {
       const res = await fetch('/api/orders', {
         method: 'PATCH',
@@ -248,13 +261,13 @@ export default function InformerchApp() {
           ship_status: newShipStatus,
         }),
       });
+      const data = await res.json();
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Gagal update status');
+        throw new Error(data.error || 'Gagal menyimpan perubahan status ke database');
       }
-      fetchAllData();
     } catch (err) {
-      alert(err.message);
+      alert(`Gagal update status: ${err.message}`);
+      fetchAllData(); // Kembalikan ke data asli jika database menolak
     }
   };
 
@@ -951,13 +964,15 @@ export default function InformerchApp() {
                         <td className="py-3.5 px-4">
                           {currentUser.role === 'EMPLOYEE' ? (
                             <select
-                              value={ord.order_status}
+                              value={ord.order_status || 'PENDING'}
                               onChange={(e) =>
                                 handleUpdateOrderStatus(ord.order_id, e.target.value, null)
                               }
                               className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border cursor-pointer focus:outline-none ${
                                 ord.order_status === 'COMPLETED'
                                   ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                  : ord.order_status === 'PAID'
+                                  ? 'bg-sky-100 text-sky-800 border-sky-300'
                                   : ord.order_status === 'CANCELLED'
                                   ? 'bg-red-100 text-red-800 border-red-300'
                                   : 'bg-amber-100 text-amber-800 border-amber-300'
@@ -973,9 +988,11 @@ export default function InformerchApp() {
                               className={`text-xs font-semibold px-2.5 py-1 rounded-md ${
                                 ord.order_status === 'COMPLETED'
                                   ? 'bg-emerald-100 text-emerald-800'
+                                  : ord.order_status === 'PAID'
+                                  ? 'bg-sky-100 text-sky-800'
                                   : ord.order_status === 'CANCELLED'
                                   ? 'bg-red-100 text-red-800'
-                                  : 'bg-amber-50 text-amber-700'
+                                  : 'bg-amber-100 text-amber-800'
                               }`}
                             >
                               {ord.order_status}
