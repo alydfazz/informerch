@@ -111,3 +111,32 @@ export async function POST(request) {
     connection.release();
   }
 }
+
+export async function PATCH(request) {
+  try {
+    const body = await request.json();
+    const { order_id, order_status, ship_status } = body;
+
+    if (!order_id) {
+      return NextResponse.json({ error: 'Order ID wajib disertakan' }, { status: 400 });
+    }
+
+    if (order_status) {
+      await pool.query(
+        'UPDATE orders SET order_status = ? WHERE order_id = ?',
+        [order_status, order_id]
+      );
+    }
+
+    if (ship_status) {
+      await pool.query(
+        'UPDATE shipment SET ship_status = ? WHERE order_id = ?',
+        [ship_status, order_id]
+      );
+    }
+
+    return NextResponse.json({ message: 'Status pesanan berhasil diperbarui' });
+  } catch (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}

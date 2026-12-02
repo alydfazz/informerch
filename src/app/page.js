@@ -237,6 +237,27 @@ export default function InformerchApp() {
     }
   };
 
+  const handleUpdateOrderStatus = async (order_id, newOrderStatus, newShipStatus) => {
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          order_id,
+          order_status: newOrderStatus,
+          ship_status: newShipStatus,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Gagal update status');
+      }
+      fetchAllData();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
   // Bebas tambah ke keranjang; wajib login saat checkout
   const addToCart = (product) => {
     if (product.st_qty <= 0) return;
@@ -844,7 +865,7 @@ export default function InformerchApp() {
         </main>
       )}
 
-      {/* Tab Riwayat Pesanan: Customer (Pesanan Saya) & Employee (Semua Transaksi) */}
+      {/* Tab Riwayat Pesanan: Customer (Pesanan Saya) & Employee (Semua Transaksi + Edit Status) */}
       {activeTab === 'HISTORY' && currentUser && (
         <main className="max-w-7xl mx-auto px-5 py-10 pb-24">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -857,7 +878,7 @@ export default function InformerchApp() {
               <p className="text-xs text-zinc-500">
                 {currentUser.role === 'CUSTOMER'
                   ? `Menampilkan riwayat transaksi milik ${currentUser.name}`
-                  : 'Data real-time seluruh transaksi online dan kasir'}
+                  : 'Data real-time seluruh transaksi online dan kasir (pilih dropdown untuk ubah status)'}
               </p>
             </div>
             <button
@@ -928,14 +949,64 @@ export default function InformerchApp() {
                           Rp {Number(ord.pay_sum || 0).toLocaleString('id-ID')}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700">
-                            {ord.order_status}
-                          </span>
+                          {currentUser.role === 'EMPLOYEE' ? (
+                            <select
+                              value={ord.order_status}
+                              onChange={(e) =>
+                                handleUpdateOrderStatus(ord.order_id, e.target.value, null)
+                              }
+                              className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border cursor-pointer focus:outline-none ${
+                                ord.order_status === 'COMPLETED'
+                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                  : ord.order_status === 'CANCELLED'
+                                  ? 'bg-red-100 text-red-800 border-red-300'
+                                  : 'bg-amber-100 text-amber-800 border-amber-300'
+                              }`}
+                            >
+                              <option value="PENDING">PENDING</option>
+                              <option value="PAID">PAID</option>
+                              <option value="COMPLETED">COMPLETED (SELESAI)</option>
+                              <option value="CANCELLED">CANCELLED</option>
+                            </select>
+                          ) : (
+                            <span
+                              className={`text-xs font-semibold px-2.5 py-1 rounded-md ${
+                                ord.order_status === 'COMPLETED'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : ord.order_status === 'CANCELLED'
+                                  ? 'bg-red-100 text-red-800'
+                                  : 'bg-amber-50 text-amber-700'
+                              }`}
+                            >
+                              {ord.order_status}
+                            </span>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 text-xs text-zinc-500">
-                          {ord.ship_courier
-                            ? `${ord.ship_courier} (${ord.ship_status})`
-                            : 'Langsung di Stand'}
+                          {ord.ship_courier ? (
+                            currentUser.role === 'EMPLOYEE' ? (
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold text-zinc-700">
+                                  {ord.ship_courier}:
+                                </span>
+                                <select
+                                  value={ord.ship_status || 'PROCESSED'}
+                                  onChange={(e) =>
+                                    handleUpdateOrderStatus(ord.order_id, null, e.target.value)
+                                  }
+                                  className="bg-zinc-100 border border-zinc-200 rounded-md px-2 py-1 text-xs font-semibold text-zinc-800 cursor-pointer"
+                                >
+                                  <option value="PROCESSED">PROCESSED</option>
+                                  <option value="SHIPPED">SHIPPED</option>
+                                  <option value="DELIVERED">DELIVERED</option>
+                                </select>
+                              </div>
+                            ) : (
+                              `${ord.ship_courier} (${ord.ship_status})`
+                            )
+                          ) : (
+                            'Langsung di Stand'
+                          )}
                         </td>
                       </tr>
                     ))}
