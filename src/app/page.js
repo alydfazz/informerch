@@ -17,7 +17,6 @@ import {
   Search,
   ReceiptText,
   Store,
-  UserCheck,
   Boxes,
   AlertTriangle,
   LogIn,
@@ -31,10 +30,10 @@ export default function InformerchApp() {
   const [currentUser, setCurrentUser] = useState(null); // { role: 'CUSTOMER'|'EMPLOYEE', id, name, email, address }
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  // State Form Login / Register
+  // State Form Login / Register (Kosong secara default)
   const [authMode, setAuthMode] = useState('LOGIN'); // LOGIN | REGISTER
   const [loginRole, setLoginRole] = useState('CUSTOMER'); // CUSTOMER | EMPLOYEE
-  const [authEmail, setAuthEmail] = useState('ameliazahro@gmail.com');
+  const [authEmail, setAuthEmail] = useState('');
   const [authPasscode, setAuthPasscode] = useState('');
   const [regName, setRegName] = useState('');
   const [regPhone, setRegPhone] = useState('');
@@ -45,8 +44,6 @@ export default function InformerchApp() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
-  const [customers, setCustomers] = useState([]);
-  const [employees, setEmployees] = useState([]);
   const [orders, setOrders] = useState([]);
 
   const [selectedCategory, setSelectedCategory] = useState('ALL');
@@ -77,7 +74,6 @@ export default function InformerchApp() {
   const [orderSuccess, setOrderSuccess] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Muat sesi login dari localStorage
   useEffect(() => {
     const saved = localStorage.getItem('informerch_user');
     if (saved) {
@@ -96,8 +92,8 @@ export default function InformerchApp() {
     if (user.role === 'CUSTOMER') {
       setOrderType('ONLINE');
       setSelectedCust(String(user.id));
-      setShipAddress(user.address || 'Kampus Unsoed Blater, Purbalingga');
-      if (activeTab === 'INVENTORY') setActiveTab('STORE');
+      setShipAddress(user.address || '');
+      setActiveTab('STORE');
     } else if (user.role === 'EMPLOYEE') {
       setOrderType('KASIR');
       setSelectedEmp(String(user.id));
@@ -106,8 +102,18 @@ export default function InformerchApp() {
 
   const handleLogout = () => {
     setCurrentUser(null);
+    setCart([]);
+    setIsCartOpen(false);
     localStorage.removeItem('informerch_user');
     setActiveTab('STORE');
+  };
+
+  const openLoginModal = () => {
+    setAuthMode('LOGIN');
+    setAuthEmail('');
+    setAuthPasscode('');
+    setAuthError('');
+    setIsAuthModalOpen(true);
   };
 
   const handleAuthSubmit = async (e) => {
@@ -141,6 +147,8 @@ export default function InformerchApp() {
 
       applyUserSession(data.user);
       setIsAuthModalOpen(false);
+      setAuthEmail('');
+      setAuthPasscode('');
       fetchAllData();
     } catch (err) {
       setAuthError(err.message);
@@ -175,19 +183,6 @@ export default function InformerchApp() {
           setSelectedMethod(storeData.paymentMethods[0].met_id);
         }
       }
-      if (storeData.customers) {
-        setCustomers(storeData.customers);
-        if (storeData.customers.length > 0 && !selectedCust) {
-          setSelectedCust(String(storeData.customers[0].cust_id));
-          setShipAddress(storeData.customers[0].cust_add || '');
-        }
-      }
-      if (storeData.employees) {
-        setEmployees(storeData.employees);
-        if (storeData.employees.length > 0 && !selectedEmp) {
-          setSelectedEmp(String(storeData.employees[0].emp_id));
-        }
-      }
       if (orderData.orders) setOrders(orderData.orders);
     } catch (err) {
       setDbError(err.message);
@@ -218,7 +213,7 @@ export default function InformerchApp() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
-      setInvMsg(`Produk "${newProdName}" berhasil ditambahkan ke database!`);
+      setInvMsg(`Produk "${newProdName}" berhasil ditambahkan ke database.`);
       setNewProdName('');
       setNewProdPrice('');
       setNewProdDesc('');
@@ -242,7 +237,12 @@ export default function InformerchApp() {
     }
   };
 
+  // Keranjang khusus user yang sudah login
   const addToCart = (product) => {
+    if (!currentUser) {
+      openLoginModal();
+      return;
+    }
     if (product.st_qty <= 0) return;
     setOrderSuccess(null);
     setCart((prev) => {
@@ -281,7 +281,7 @@ export default function InformerchApp() {
     e.preventDefault();
     if (!currentUser) {
       setIsCartOpen(false);
-      setIsAuthModalOpen(true);
+      openLoginModal();
       return;
     }
     if (cart.length === 0) return;
@@ -371,6 +371,7 @@ export default function InformerchApp() {
             </span>
           </div>
 
+          {/* Navigasi Tab: Orders & Produk hanya tampil untuk EMPLOYEE */}
           <div className="flex items-center gap-1 bg-zinc-200/70 p-1 rounded-full">
             <button
               onClick={() => setActiveTab('STORE')}
@@ -384,80 +385,80 @@ export default function InformerchApp() {
               <span>Catalog</span>
             </button>
 
-            {/* Tab Produk & Stok hanya tampil jika login sebagai EMPLOYEE */}
             {currentUser?.role === 'EMPLOYEE' && (
-              <button
-                onClick={() => setActiveTab('INVENTORY')}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
-                  activeTab === 'INVENTORY'
-                    ? 'bg-zinc-950 text-white'
-                    : 'text-zinc-600 hover:text-zinc-950'
-                }`}
-              >
-                <Boxes className="w-3.5 h-3.5" />
-                <span>Produk & Stok</span>
-              </button>
-            )}
+              <>
+                <button
+                  onClick={() => setActiveTab('INVENTORY')}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
+                    activeTab === 'INVENTORY'
+                      ? 'bg-zinc-950 text-white'
+                      : 'text-zinc-600 hover:text-zinc-950'
+                  }`}
+                >
+                  <Boxes className="w-3.5 h-3.5" />
+                  <span>Produk & Stok</span>
+                </button>
 
-            <button
-              onClick={() => setActiveTab('HISTORY')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
-                activeTab === 'HISTORY'
-                  ? 'bg-zinc-950 text-white'
-                  : 'text-zinc-600 hover:text-zinc-950'
-              }`}
-            >
-              <ReceiptText className="w-3.5 h-3.5" />
-              <span>Orders ({orders.length})</span>
-            </button>
+                <button
+                  onClick={() => setActiveTab('HISTORY')}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
+                    activeTab === 'HISTORY'
+                      ? 'bg-zinc-950 text-white'
+                      : 'text-zinc-600 hover:text-zinc-950'
+                  }`}
+                >
+                  <ReceiptText className="w-3.5 h-3.5" />
+                  <span>Orders ({orders.length})</span>
+                </button>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Tombol Login / Info Akun */}
             {currentUser ? (
-              <div className="flex items-center gap-2 bg-white border border-zinc-200 pl-3 pr-1.5 py-1 rounded-full">
-                <span
-                  className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                    currentUser.role === 'EMPLOYEE'
-                      ? 'bg-amber-300 text-zinc-950'
-                      : 'bg-lime-300 text-zinc-950'
-                  }`}
-                >
-                  {currentUser.role}
-                </span>
-                <span className="text-xs font-bold max-w-[100px] truncate hidden sm:inline">
-                  {currentUser.name}
-                </span>
+              <>
+                <div className="flex items-center gap-2 bg-white border border-zinc-200 pl-3 pr-1.5 py-1 rounded-full">
+                  <span
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                      currentUser.role === 'EMPLOYEE'
+                        ? 'bg-amber-300 text-zinc-950'
+                        : 'bg-lime-300 text-zinc-950'
+                    }`}
+                  >
+                    {currentUser.role}
+                  </span>
+                  <span className="text-xs font-bold max-w-[110px] truncate hidden sm:inline">
+                    {currentUser.name}
+                  </span>
+                  <button
+                    onClick={handleLogout}
+                    title="Logout"
+                    className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-500 hover:text-red-600 transition"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Tombol Keranjang khusus yang sudah login */}
                 <button
-                  onClick={handleLogout}
-                  title="Logout"
-                  className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-500 hover:text-red-600 transition"
+                  onClick={() => setIsCartOpen(true)}
+                  className="flex items-center gap-2 bg-zinc-950 text-white px-3.5 py-2 rounded-full text-sm font-medium hover:bg-zinc-800 transition active:scale-95"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <ShoppingBag className="w-4 h-4 text-lime-300" />
+                  <span className="bg-lime-300 text-zinc-950 text-xs font-bold px-2 py-0.5 rounded-full">
+                    {totalItems}
+                  </span>
                 </button>
-              </div>
+              </>
             ) : (
               <button
-                onClick={() => {
-                  setAuthError('');
-                  setIsAuthModalOpen(true);
-                }}
-                className="flex items-center gap-1.5 bg-white border border-zinc-300 text-zinc-900 px-3.5 py-2 rounded-full text-xs font-bold hover:border-zinc-950 transition"
+                onClick={openLoginModal}
+                className="flex items-center gap-1.5 bg-zinc-950 text-lime-300 px-4 py-2 rounded-full text-xs font-bold hover:bg-zinc-800 transition"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Login</span>
               </button>
             )}
-
-            <button
-              onClick={() => setIsCartOpen(true)}
-              className="flex items-center gap-2 bg-zinc-950 text-white px-3.5 py-2 rounded-full text-sm font-medium hover:bg-zinc-800 transition active:scale-95"
-            >
-              <ShoppingBag className="w-4 h-4 text-lime-300" />
-              <span className="bg-lime-300 text-zinc-950 text-xs font-bold px-2 py-0.5 rounded-full">
-                {totalItems}
-              </span>
-            </button>
           </div>
         </div>
       </nav>
@@ -483,14 +484,14 @@ export default function InformerchApp() {
               <div className="relative z-10 max-w-2xl">
                 <div className="inline-flex items-center gap-2 bg-zinc-900 border border-zinc-800 text-lime-300 text-xs font-semibold px-3.5 py-1.5 rounded-full mb-6">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>OFFICIAL MERCHANDISE DROP — INFORMATIKA UNSOED</span>
+                  <span>OFFICIAL MERCHANDISE DROP — INFORMATICS APPAREL</span>
                 </div>
                 <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-[1.05] mb-5">
                   WEAR THE CODE. <br />
                   <span className="text-zinc-400">REP THE CORPS.</span>
                 </h1>
                 <p className="text-zinc-400 text-sm md:text-base max-w-lg leading-relaxed mb-8">
-                  Koleksi resmi Korsa PDL, Jaket Pengurus, Kaos Metafor 2026, hingga perlengkapan meja kerja warga Informatika.
+                  Koleksi korsa lapangan, jaket pengurus, kaos edisi khusus, hingga perlengkapan meja kerja dengan sistem manajemen stok real-time.
                 </p>
                 <div className="flex flex-wrap items-center gap-4">
                   <a
@@ -502,33 +503,22 @@ export default function InformerchApp() {
                   </a>
                   {!currentUser && (
                     <button
-                      onClick={() => setIsAuthModalOpen(true)}
+                      onClick={openLoginModal}
                       className="inline-flex items-center gap-2 bg-zinc-900 border border-zinc-700 text-white font-semibold text-sm px-5 py-3.5 rounded-full hover:border-lime-300 transition"
                     >
                       <LogIn className="w-4 h-4 text-lime-300" />
-                      <span>Login Customer / Pengurus</span>
+                      <span>Login untuk Belanja</span>
                     </button>
                   )}
                 </div>
               </div>
 
               <div className="hidden lg:block absolute right-10 bottom-10 text-right opacity-20 select-none pointer-events-none">
-                <p className="font-mono text-7xl font-black tracking-tighter">HMIF</p>
+                <p className="font-mono text-7xl font-black tracking-tighter">INFO</p>
                 <p className="font-mono text-5xl font-black tracking-tighter">2026//ID</p>
               </div>
             </div>
           </section>
-
-          {/* Marquee Ticker */}
-          <div className="border-y border-zinc-200 bg-white py-3 overflow-hidden mb-10">
-            <div className="animate-marquee flex gap-8 text-xs font-bold uppercase tracking-widest text-zinc-400">
-              {Array(6)
-                .fill('HMIF UNSOED OFFICIAL STORE • METAFOR 2026 EDITION • KORSA & APPAREL • REALTIME MYSQL STOCK •')
-                .map((text, idx) => (
-                  <span key={idx}>{text}</span>
-                ))}
-            </div>
-          </div>
 
           {/* Catalog Section */}
           <main id="catalog" className="max-w-7xl mx-auto px-5 pb-24">
@@ -576,6 +566,39 @@ export default function InformerchApp() {
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <div key={n} className="h-80 bg-zinc-200/60 animate-pulse rounded-2xl" />
                 ))}
+              </div>
+            ) : filteredProducts.length === 0 ? (
+              <div className="text-center py-20 px-5 bg-white rounded-3xl border border-zinc-200">
+                <Search className="w-10 h-10 text-zinc-300 mx-auto mb-3 stroke-[1.5]" />
+                <p className="text-base font-extrabold text-zinc-900">
+                  {searchQuery
+                    ? `Produk "${searchQuery}" tidak ditemukan`
+                    : 'Belum ada produk di kategori ini'}
+                </p>
+                <p className="text-xs text-zinc-500 mt-1 mb-5">
+                  Coba gunakan kata kunci lain atau tampilkan kembali seluruh katalog produk.
+                </p>
+                <div className="flex items-center justify-center gap-3">
+                  {(searchQuery || selectedCategory !== 'ALL') && (
+                    <button
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSelectedCategory('ALL');
+                      }}
+                      className="px-5 py-2.5 bg-zinc-950 text-lime-300 text-xs font-bold rounded-full hover:bg-zinc-800 transition"
+                    >
+                      Reset Pencarian
+                    </button>
+                  )}
+                  {currentUser?.role === 'EMPLOYEE' && (
+                    <button
+                      onClick={() => setActiveTab('INVENTORY')}
+                      className="px-5 py-2.5 bg-zinc-100 text-zinc-900 text-xs font-bold rounded-full hover:bg-zinc-200 transition"
+                    >
+                      + Tambah Produk Baru
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -639,7 +662,7 @@ export default function InformerchApp() {
                           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-zinc-950 text-white hover:bg-lime-300 hover:text-zinc-950 disabled:bg-zinc-200 disabled:text-zinc-400 disabled:cursor-not-allowed transition-colors"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>{isOut ? 'Habis' : 'Add'}</span>
+                          <span>{isOut ? 'Habis' : currentUser ? 'Add' : 'Login to Buy'}</span>
                         </button>
                       </div>
                     </div>
@@ -651,6 +674,7 @@ export default function InformerchApp() {
         </>
       )}
 
+      {/* Tab Produk & Stok: Khusus EMPLOYEE */}
       {activeTab === 'INVENTORY' && currentUser?.role === 'EMPLOYEE' && (
         <main className="max-w-7xl mx-auto px-5 py-10 pb-24 grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="bg-white rounded-3xl border border-zinc-200 p-6 h-fit">
@@ -673,7 +697,7 @@ export default function InformerchApp() {
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: Tote Bag HMIF 2026"
+                  placeholder="Contoh: Tote Bag Informatics"
                   value={newProdName}
                   onChange={(e) => setNewProdName(e.target.value)}
                   className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
@@ -733,7 +757,7 @@ export default function InformerchApp() {
                 </label>
                 <textarea
                   rows="3"
-                  placeholder="Bahan, ukuran, atau detail edisi..."
+                  placeholder="Bahan, ukuran, atau detail produk..."
                   value={newProdDesc}
                   onChange={(e) => setNewProdDesc(e.target.value)}
                   className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
@@ -802,7 +826,8 @@ export default function InformerchApp() {
         </main>
       )}
 
-      {activeTab === 'HISTORY' && (
+      {/* Tab Orders: Khusus EMPLOYEE */}
+      {activeTab === 'HISTORY' && currentUser?.role === 'EMPLOYEE' && (
         <main className="max-w-7xl mx-auto px-5 py-10 pb-24">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
@@ -909,7 +934,8 @@ export default function InformerchApp() {
                   type="button"
                   onClick={() => {
                     setLoginRole('CUSTOMER');
-                    setAuthEmail('ameliazahro@gmail.com');
+                    setAuthEmail('');
+                    setAuthPasscode('');
                     setAuthError('');
                   }}
                   className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition ${
@@ -925,8 +951,8 @@ export default function InformerchApp() {
                   type="button"
                   onClick={() => {
                     setLoginRole('EMPLOYEE');
-                    setAuthEmail('alyadifa@gmail.com');
-                    setAuthPasscode('HMIF2026');
+                    setAuthEmail('');
+                    setAuthPasscode('');
                     setAuthError('');
                   }}
                   className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition ${
@@ -936,7 +962,7 @@ export default function InformerchApp() {
                   }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Employee (Kasir)</span>
+                  <span>Employee (Pengurus)</span>
                 </button>
               </div>
             )}
@@ -956,7 +982,7 @@ export default function InformerchApp() {
                   <input
                     type="text"
                     required
-                    placeholder="Nama mahasiswa / pembeli"
+                    placeholder="Masukkan nama lengkap"
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
                     className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
@@ -966,12 +992,12 @@ export default function InformerchApp() {
 
               <div>
                 <label className="block text-[11px] font-bold uppercase text-zinc-500 mb-1">
-                  Email Terdaftar di Database
+                  Email
                 </label>
                 <input
                   type="email"
                   required
-                  placeholder="email@gmail.com"
+                  placeholder="nama@email.com"
                   value={authEmail}
                   onChange={(e) => setAuthEmail(e.target.value)}
                   className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
@@ -986,7 +1012,7 @@ export default function InformerchApp() {
                   <input
                     type="password"
                     required
-                    placeholder="HMIF2026"
+                    placeholder="Masukkan kode akses"
                     value={authPasscode}
                     onChange={(e) => setAuthPasscode(e.target.value)}
                     className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
@@ -1014,7 +1040,7 @@ export default function InformerchApp() {
                     </label>
                     <input
                       type="text"
-                      placeholder="Blater, Kalimanah, Purbalingga"
+                      placeholder="Masukkan alamat lengkap"
                       value={regAddress}
                       onChange={(e) => setRegAddress(e.target.value)}
                       className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
@@ -1059,6 +1085,7 @@ export default function InformerchApp() {
                     type="button"
                     onClick={() => {
                       setAuthMode('LOGIN');
+                      setAuthEmail('');
                       setAuthError('');
                     }}
                     className="font-bold text-zinc-950 underline"
@@ -1072,8 +1099,8 @@ export default function InformerchApp() {
         </div>
       )}
 
-      {/* Slide-Over Cart Drawer */}
-      {isCartOpen && (
+      {/* Slide-Over Cart Drawer: Khusus yang sudah login */}
+      {isCartOpen && currentUser && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div
             onClick={() => setIsCartOpen(false)}
@@ -1123,7 +1150,7 @@ export default function InformerchApp() {
                 <div className="text-center py-16">
                   <PackageCheck className="w-12 h-12 text-zinc-300 mx-auto mb-3 stroke-[1.2]" />
                   <p className="text-sm font-semibold text-zinc-500">Keranjangmu masih kosong</p>
-                  <p className="text-xs text-zinc-400 mt-1">Pilih merch HMIF favoritmu di katalog.</p>
+                  <p className="text-xs text-zinc-400 mt-1">Pilih produk favoritmu di katalog.</p>
                 </div>
               ) : (
                 <>
@@ -1161,94 +1188,76 @@ export default function InformerchApp() {
                     ))}
                   </div>
 
-                  {!currentUser ? (
-                    <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl text-center space-y-3">
-                      <p className="text-xs font-semibold text-amber-900">
-                        Silakan login sebagai Customer atau Employee terlebih dahulu untuk melanjutkan checkout.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsCartOpen(false);
-                          setIsAuthModalOpen(true);
-                        }}
-                        className="px-4 py-2 bg-zinc-950 text-lime-300 text-xs font-bold rounded-full"
-                      >
-                        Login Sekarang
-                      </button>
-                    </div>
-                  ) : (
-                    <form id="checkout-form" onSubmit={handleCheckout} className="space-y-4 pt-4 border-t border-zinc-200">
-                      <div className="bg-zinc-100 p-3 rounded-xl flex items-center justify-between">
-                        <div>
-                          <span className="text-[10px] font-bold uppercase text-zinc-400 block">
-                            Akun Aktif ({currentUser.role})
-                          </span>
-                          <span className="text-sm font-bold text-zinc-950">{currentUser.name}</span>
-                        </div>
-                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-zinc-950 text-lime-300">
-                          MODE {orderType}
+                  <form id="checkout-form" onSubmit={handleCheckout} className="space-y-4 pt-4 border-t border-zinc-200">
+                    <div className="bg-zinc-100 p-3 rounded-xl flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-zinc-400 block">
+                          Akun Aktif ({currentUser.role})
                         </span>
+                        <span className="text-sm font-bold text-zinc-950">{currentUser.name}</span>
                       </div>
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-zinc-950 text-lime-300">
+                        MODE {orderType}
+                      </span>
+                    </div>
 
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
-                            Payment Method
-                          </label>
-                          <select
-                            value={selectedMethod}
-                            onChange={(e) => setSelectedMethod(e.target.value)}
-                            className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm font-medium"
-                            required
-                          >
-                            {paymentMethods.map((m) => (
-                              <option key={m.met_id} value={m.met_id}>
-                                {m.met_name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {orderType === 'ONLINE' && (
-                          <div>
-                            <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
-                              Courier
-                            </label>
-                            <select
-                              value={shipCourier}
-                              onChange={(e) => setShipCourier(e.target.value)}
-                              className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm font-medium"
-                            >
-                              <option value="COD">COD Kampus Blater</option>
-                              <option value="J&T Express">J&T Express</option>
-                              <option value="JNE">JNE</option>
-                            </select>
-                          </div>
-                        )}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
+                          Payment Method
+                        </label>
+                        <select
+                          value={selectedMethod}
+                          onChange={(e) => setSelectedMethod(e.target.value)}
+                          className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm font-medium"
+                          required
+                        >
+                          {paymentMethods.map((m) => (
+                            <option key={m.met_id} value={m.met_id}>
+                              {m.met_name}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       {orderType === 'ONLINE' && (
                         <div>
                           <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
-                            Shipping Address
+                            Courier
                           </label>
-                          <input
-                            type="text"
-                            value={shipAddress}
-                            onChange={(e) => setShipAddress(e.target.value)}
-                            className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
-                            required
-                          />
+                          <select
+                            value={shipCourier}
+                            onChange={(e) => setShipCourier(e.target.value)}
+                            className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm font-medium"
+                          >
+                            <option value="COD">COD Kampus</option>
+                            <option value="J&T Express">J&T Express</option>
+                            <option value="JNE">JNE</option>
+                          </select>
                         </div>
                       )}
-                    </form>
-                  )}
+                    </div>
+
+                    {orderType === 'ONLINE' && (
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
+                          Shipping Address
+                        </label>
+                        <input
+                          type="text"
+                          value={shipAddress}
+                          onChange={(e) => setShipAddress(e.target.value)}
+                          className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
+                          required
+                        />
+                      </div>
+                    )}
+                  </form>
                 </>
               )}
             </div>
 
-            {cart.length > 0 && currentUser && (
+            {cart.length > 0 && (
               <div className="p-6 border-t border-zinc-200 bg-zinc-50">
                 <div className="flex justify-between items-center mb-4">
                   <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
