@@ -18,7 +18,25 @@ export async function GET() {
       LEFT JOIN stock s ON p.prod_id = s.prod_id
       ORDER BY p.prod_id ASC
     `);
-    return NextResponse.json({ products });
+
+    const [categories] = await pool.query(`
+      SELECT cat_id, cat_name, cat_desc
+      FROM category
+      ORDER BY cat_id ASC
+    `);
+
+    const [paymentMethods] = await pool.query(`
+      SELECT met_id, met_name, met_desc
+      FROM payment_method
+      ORDER BY met_id ASC
+    `);
+
+    return NextResponse.json({
+      products,
+      categories,
+      paymentMethods,
+      payment_methods: paymentMethods,
+    });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -85,7 +103,12 @@ export async function PUT(request) {
         `INSERT INTO stock (prod_id, st_qty, st_min)
          VALUES (?, ?, ?)
          ON DUPLICATE KEY UPDATE st_qty = VALUES(st_qty), st_min = COALESCE(?, st_min)`,
-        [Number(prod_id), Math.max(0, Number(st_qty)), Number(st_min ?? 5), st_min !== undefined ? Number(st_min) : null]
+        [
+          Number(prod_id),
+          Math.max(0, Number(st_qty)),
+          Number(st_min ?? 5),
+          st_min !== undefined ? Number(st_min) : null,
+        ]
       );
     }
 
@@ -111,7 +134,6 @@ export async function PATCH(request) {
 
     await connection.beginTransaction();
 
-    // Update detail produk jika dikirim
     if (prod_name !== undefined) {
       await connection.query(
         `UPDATE product 
@@ -130,7 +152,6 @@ export async function PATCH(request) {
       );
     }
 
-    // Update stok baik via nilai absolut (st_qty) maupun perubahan (+1 / -1 via delta)
     if (st_qty !== undefined) {
       await connection.query(
         `INSERT INTO stock (prod_id, st_qty, st_min)
