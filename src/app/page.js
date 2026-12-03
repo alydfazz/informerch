@@ -344,6 +344,13 @@ export default function InformerchApp() {
     } catch (err) {
       alert(err.message);
     }
+    const text = await res.text();
+const data = text ? JSON.parse(text) : {};
+
+if (!res.ok) {
+  alert(data.error || `Gagal memproses permintaan (Status ${res.status})`);
+  return;
+}
   };
 
   const handleUpdateOrderStatus = async (order_id, newOrderStatus, newShipStatus) => {
