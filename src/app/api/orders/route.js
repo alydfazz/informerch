@@ -84,10 +84,20 @@ export async function POST(request) {
     }
 
     // 3. Insert ke tabel payment
+    // 3. Insert ke tabel payment (dengan kode referensi otomatis)
+    const prefixMap = {
+      1: 'CASH',
+      2: 'TRF',
+      3: 'QRIS',
+      4: 'EWALLET',
+    };
+    const prefix = prefixMap[Number(met_id)] || 'PAY';
+    const payReference = `${prefix}-${String(orderId).padStart(3, '0')}`;
+
     await connection.query(
-      `INSERT INTO payment (order_id, met_id, pay_sum)
-       VALUES (?, ?, ?)`,
-      [orderId, Number(met_id), totalAmount]
+      `INSERT INTO payment (order_id, met_id, pay_sum, pay_status, pay_reference)
+       VALUES (?, ?, ?, 'BERHASIL', ?)`,
+      [orderId, Number(met_id), totalAmount, payReference]
     );
 
     // 4. Insert ke shipment jika order ONLINE
