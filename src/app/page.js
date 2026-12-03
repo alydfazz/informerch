@@ -698,7 +698,7 @@ export default function InformerchApp() {
           <div className="border-y border-zinc-200 bg-white py-3 overflow-hidden mb-10">
             <div className="animate-marquee flex gap-8 text-xs font-bold uppercase tracking-widest text-zinc-400">
               {Array(6)
-                .fill('INFORMERCH OFFICIAL STORE • INFOR 2026 EDITION • KORSA & APPAREL • REALTIME MYSQL STOCK •')
+                .fill('INFORMERCH OFFICIAL STORE • INFOR 2026 EDITION • KORSA & APPAREL • REALTIME STOCK •')
                 .map((text, idx) => (
                   <span key={idx}>{text}</span>
                 ))}
@@ -1065,7 +1065,7 @@ export default function InformerchApp() {
                 <h2 className="font-black text-lg tracking-tight">
                   EDIT PRODUK #{editingProduct.prod_id}
                 </h2>
-                <p className="text-xs text-zinc-500">Perubahan langsung disimpan ke MySQL</p>
+                <p className="text-xs text-zinc-500">Perubahan langsung disimpan</p>
               </div>
               <button
                 type="button"
@@ -1567,7 +1567,7 @@ export default function InformerchApp() {
                     <span className="font-bold">
                       Rp {Number(orderSuccess.total).toLocaleString('id-ID')}
                     </span>{' '}
-                    tersimpan ke MySQL & stok otomatis terpotong.
+                    Terima kasih telah berbelanja di INFORMERCH!
                   </p>
                 </div>
               )}
