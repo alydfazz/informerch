@@ -23,16 +23,18 @@ import {
   LogOut,
   ShieldCheck,
   User,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 
 export default function InformerchApp() {
-  const [activeTab, setActiveTab] = useState('STORE'); // STORE | HISTORY | INVENTORY
-  const [currentUser, setCurrentUser] = useState(null); // { role: 'CUSTOMER'|'EMPLOYEE', id, name, email, address }
+  const [activeTab, setActiveTab] = useState('STORE');
+  const [currentUser, setCurrentUser] = useState(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   // State Form Login / Register
-  const [authMode, setAuthMode] = useState('LOGIN'); // LOGIN | REGISTER
-  const [loginRole, setLoginRole] = useState('CUSTOMER'); // CUSTOMER | EMPLOYEE
+  const [authMode, setAuthMode] = useState('LOGIN');
+  const [loginRole, setLoginRole] = useState('CUSTOMER');
   const [authEmail, setAuthEmail] = useState('');
   const [authPasscode, setAuthPasscode] = useState('');
   const [regName, setRegName] = useState('');
@@ -71,8 +73,47 @@ export default function InformerchApp() {
   const [newProdDesc, setNewProdDesc] = useState('');
   const [invMsg, setInvMsg] = useState('');
 
+  // State Modal Edit Produk
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
   const [orderSuccess, setOrderSuccess] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Ambil keranjang milik user dari database TiDB Cloud
+  const fetchUserCart = async (user) => {
+    if (!user) return;
+    try {
+      const res = await fetch(
+        `/api/cart?user_role=${user.role}&user_id=${user.id}`
+      );
+      const data = await res.json();
+      if (res.ok && data.items) {
+        setCart(data.items);
+      }
+    } catch {
+      // Abaikan jika gagal memuat keranjang
+    }
+  };
+
+  // Simpan satu item keranjang langsung ke tabel cart_items di TiDB Cloud
+  const syncCartItemToDb = async (user, prod_id, qty) => {
+    if (!user) return;
+    try {
+      await fetch('/api/cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_role: user.role,
+          user_id: user.id,
+          prod_id,
+          qty,
+        }),
+      });
+    } catch {
+      // Silent sync
+    }
+  };
 
   useEffect(() => {
     const saved = localStorage.getItem('informerch_user');
@@ -98,6 +139,7 @@ export default function InformerchApp() {
       setOrderType('KASIR');
       setSelectedEmp(String(user.id));
     }
+    fetchUserCart(user);
   };
 
   const handleLogout = () => {
@@ -144,6 +186,13 @@ export default function InformerchApp() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Autentikasi gagal');
+
+      // Jika sebelum login user sempat memasukkan item ke keranjang lokal, pindahkan ke database
+      if (cart.length > 0) {
+        for (const item of cart) {
+          await syncCartItemToDb(data.user, item.prod_id, item.qty);
+        }
+      }
 
       applyUserSession(data.user);
       setIsAuthModalOpen(false);
@@ -227,7 +276,6 @@ export default function InformerchApp() {
     const nextQty = Number(currentQty) + delta;
     if (nextQty < 0) return;
 
-    // Langsung update angka di layar seketika
     setProducts((prev) =>
       prev.map((p) => (p.prod_id === prod_id ? { ...p, st_qty: nextQty } : p))
     );
@@ -245,6 +293,56 @@ export default function InformerchApp() {
     } catch (err) {
       alert(`Gagal update stok: ${err.message}`);
       fetchAllData();
+    }
+  };
+
+  const handleSaveEditProduct = async (e) => {
+    e.preventDefault();
+    if (!editingProduct) return;
+    setSavingEdit(true);
+    try {
+      const res = await fetch('/api/store', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prod_id: editingProduct.prod_id,
+          cat_id: editingProduct.cat_id,
+          prod_name: editingProduct.prod_name,
+          prod_desc: editingProduct.prod_desc,
+          prod_price: editingProduct.prod_price,
+          st_qty: editingProduct.st_qty,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal memperbarui produk');
+
+      setInvMsg(`Produk "${editingProduct.prod_name}" berhasil diperbarui.`);
+      setEditingProduct(null);
+      fetchAllData();
+    } catch (err) {
+      alert(`Gagal update produk: ${err.message}`);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteProduct = async (product) => {
+    const ok = window.confirm(
+      `Yakin ingin menghapus produk "${product.prod_name}" (#${product.prod_id}) secara permanen dari database?`
+    );
+    if (!ok) return;
+
+    try {
+      const res = await fetch(`/api/store?prod_id=${product.prod_id}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menghapus produk');
+
+      setProducts((prev) => prev.filter((p) => p.prod_id !== product.prod_id));
+      setInvMsg(`Produk "${product.prod_name}" berhasil dihapus.`);
+    } catch (err) {
+      alert(err.message);
     }
   };
 
@@ -281,41 +379,56 @@ export default function InformerchApp() {
     }
   };
 
-  // Bebas tambah ke keranjang; wajib login saat checkout
+  // Tambah ke keranjang sekaligus simpan ke database TiDB Cloud (tabel cart_items)
   const addToCart = (product) => {
     if (Number(product.st_qty) <= 0) return;
     setOrderSuccess(null);
+
+    const existing = cart.find((item) => item.prod_id === product.prod_id);
+    const nextQty = existing ? Number(existing.qty) + 1 : 1;
+    if (nextQty > Number(product.st_qty)) return;
+
     setCart((prev) => {
-      const existing = prev.find((item) => item.prod_id === product.prod_id);
       if (existing) {
-        if (existing.qty >= Number(product.st_qty)) return prev;
         return prev.map((item) =>
-          item.prod_id === product.prod_id ? { ...item, qty: item.qty + 1 } : item
+          item.prod_id === product.prod_id ? { ...item, qty: nextQty } : item
         );
       }
       return [...prev, { ...product, qty: 1 }];
     });
+
+    if (currentUser) {
+      syncCartItemToDb(currentUser, product.prod_id, nextQty);
+    }
     setIsCartOpen(true);
   };
 
   const updateQty = (prod_id, delta) => {
+    const target = cart.find((item) => item.prod_id === prod_id);
+    if (!target) return;
+
+    const nextQty = Number(target.qty) + delta;
+    if (nextQty > Number(target.st_qty)) return;
+
     setCart((prev) =>
       prev
         .map((item) => {
           if (item.prod_id === prod_id) {
-            const nextQty = item.qty + delta;
             if (nextQty <= 0) return null;
-            if (nextQty > Number(item.st_qty)) return item;
             return { ...item, qty: nextQty };
           }
           return item;
         })
         .filter(Boolean)
     );
+
+    if (currentUser) {
+      syncCartItemToDb(currentUser, prod_id, nextQty);
+    }
   };
 
-  const totalItems = cart.reduce((acc, i) => acc + i.qty, 0);
-  const totalAmount = cart.reduce((sum, item) => sum + Number(item.prod_price) * item.qty, 0);
+  const totalItems = cart.reduce((acc, i) => acc + Number(i.qty), 0);
+  const totalAmount = cart.reduce((sum, item) => sum + Number(item.prod_price) * Number(item.qty), 0);
 
   const handleCheckout = async (e) => {
     e.preventDefault();
@@ -358,6 +471,20 @@ export default function InformerchApp() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const formatOrderDate = (ord) => {
+    const rawDate = ord.order_date || ord.created_at || ord.pay_date;
+    if (!rawDate) return '-';
+    const d = new Date(rawDate);
+    if (Number.isNaN(d.getTime())) return String(rawDate);
+    return d.toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   };
 
   const getCategoryVisual = (catId) => {
@@ -420,7 +547,6 @@ export default function InformerchApp() {
             </span>
           </div>
 
-          {/* Navigasi Tab */}
           {currentUser && (
             <div className="flex items-center gap-1 bg-zinc-200/70 p-1 rounded-full">
               <button
@@ -467,7 +593,6 @@ export default function InformerchApp() {
             </div>
           )}
 
-          {/* Kanan Navbar */}
           <div className="flex items-center gap-2">
             {currentUser ? (
               <div className="flex items-center gap-2 bg-white border border-zinc-200 pl-3 pr-1.5 py-1 rounded-full">
@@ -529,7 +654,6 @@ export default function InformerchApp() {
 
       {activeTab === 'STORE' && (
         <>
-          {/* Hero Section */}
           <section className="max-w-7xl mx-auto px-5 pt-8 pb-10">
             <div className="bg-zinc-950 text-white rounded-3xl p-8 md:p-14 relative overflow-hidden">
               <div className="relative z-10 max-w-2xl">
@@ -558,7 +682,7 @@ export default function InformerchApp() {
                       className="inline-flex items-center gap-2 bg-zinc-900 border border-zinc-700 text-white font-semibold text-sm px-5 py-3.5 rounded-full hover:border-lime-300 transition"
                     >
                       <LogIn className="w-4 h-4 text-lime-300" />
-                      <span>Login untuk Checkout</span>
+                      <span>Login untuk Simpan Keranjang</span>
                     </button>
                   )}
                 </div>
@@ -571,7 +695,6 @@ export default function InformerchApp() {
             </div>
           </section>
 
-          {/* Marquee Ticker */}
           <div className="border-y border-zinc-200 bg-white py-3 overflow-hidden mb-10">
             <div className="animate-marquee flex gap-8 text-xs font-bold uppercase tracking-widest text-zinc-400">
               {Array(6)
@@ -582,7 +705,6 @@ export default function InformerchApp() {
             </div>
           </div>
 
-          {/* Catalog Section */}
           <main id="catalog" className="max-w-7xl mx-auto px-5 pb-24">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
               <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0">
@@ -839,7 +961,7 @@ export default function InformerchApp() {
             <div className="p-6 border-b border-zinc-200">
               <h2 className="text-xl font-black tracking-tight">KELOLA STOK GUDANG</h2>
               <p className="text-xs text-zinc-500">
-                Update langsung ke tabel <code>stock</code> di MySQL
+                Ubah stok cepat (-/+), edit detail produk, atau hapus produk dari database
               </p>
             </div>
             <div className="overflow-x-auto">
@@ -851,15 +973,23 @@ export default function InformerchApp() {
                     <th className="py-3 px-4">Kategori</th>
                     <th className="py-3 px-4">Harga</th>
                     <th className="py-3 px-4 text-center">Stok</th>
+                    <th className="py-3 px-4 text-center">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100 text-sm">
                   {products.map((p) => (
                     <tr key={p.prod_id} className="hover:bg-zinc-50">
                       <td className="py-3 px-4 font-mono text-xs">#{p.prod_id}</td>
-                      <td className="py-3 px-4 font-bold">{p.prod_name}</td>
+                      <td className="py-3 px-4">
+                        <p className="font-bold">{p.prod_name}</p>
+                        {p.prod_desc && (
+                          <p className="text-[11px] text-zinc-400 line-clamp-1 max-w-[200px]">
+                            {p.prod_desc}
+                          </p>
+                        )}
+                      </td>
                       <td className="py-3 px-4 text-xs text-zinc-500">{p.cat_name}</td>
-                      <td className="py-3 px-4 font-semibold">
+                      <td className="py-3 px-4 font-semibold whitespace-nowrap">
                         Rp {Number(p.prod_price).toLocaleString('id-ID')}
                       </td>
                       <td className="py-3 px-4">
@@ -881,6 +1011,38 @@ export default function InformerchApp() {
                           </button>
                         </div>
                       </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingProduct({
+                                prod_id: p.prod_id,
+                                cat_id: String(p.cat_id),
+                                prod_name: p.prod_name,
+                                prod_desc: p.prod_desc || '',
+                                prod_price: Number(p.prod_price),
+                                st_qty: Number(p.st_qty),
+                              })
+                            }
+                            title="Edit Produk"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 text-xs font-bold transition cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(p)}
+                            title="Hapus Produk"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 text-xs font-bold transition cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -890,7 +1052,134 @@ export default function InformerchApp() {
         </main>
       )}
 
-      {/* Tab Riwayat Pesanan: Customer (Pesanan Saya) & Employee (Semua Transaksi + Edit Status) */}
+      {/* Modal Edit Produk */}
+      {editingProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setEditingProduct(null)}
+            className="fixed inset-0 bg-zinc-950/60 backdrop-blur-xs"
+          />
+          <div className="relative z-10 w-full max-w-md bg-white rounded-3xl p-7 shadow-2xl border border-zinc-200">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h2 className="font-black text-lg tracking-tight">
+                  EDIT PRODUK #{editingProduct.prod_id}
+                </h2>
+                <p className="text-xs text-zinc-500">Perubahan langsung disimpan ke MySQL</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingProduct(null)}
+                className="p-1.5 rounded-full hover:bg-zinc-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditProduct} className="space-y-4">
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-zinc-500 mb-1">
+                  Nama Produk
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingProduct.prod_name}
+                  onChange={(e) =>
+                    setEditingProduct({ ...editingProduct, prod_name: e.target.value })
+                  }
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-zinc-500 mb-1">
+                  Kategori
+                </label>
+                <select
+                  value={editingProduct.cat_id}
+                  onChange={(e) =>
+                    setEditingProduct({ ...editingProduct, cat_id: e.target.value })
+                  }
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
+                >
+                  {categories.map((c) => (
+                    <option key={c.cat_id} value={c.cat_id}>
+                      {c.cat_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-zinc-500 mb-1">
+                    Harga (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={editingProduct.prod_price}
+                    onChange={(e) =>
+                      setEditingProduct({ ...editingProduct, prod_price: e.target.value })
+                    }
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-zinc-500 mb-1">
+                    Jumlah Stok
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={editingProduct.st_qty}
+                    onChange={(e) =>
+                      setEditingProduct({ ...editingProduct, st_qty: e.target.value })
+                    }
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-zinc-500 mb-1">
+                  Deskripsi Produk
+                </label>
+                <textarea
+                  rows="3"
+                  value={editingProduct.prod_desc}
+                  onChange={(e) =>
+                    setEditingProduct({ ...editingProduct, prod_desc: e.target.value })
+                  }
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingProduct(null)}
+                  className="w-1/3 py-3 bg-zinc-100 text-zinc-700 font-bold text-xs uppercase rounded-xl hover:bg-zinc-200 transition"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="w-2/3 py-3 bg-zinc-950 text-lime-300 font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-zinc-800 transition"
+                >
+                  {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Tab Riwayat Pesanan (Dilengkapi Kolom Tanggal) */}
       {activeTab === 'HISTORY' && currentUser && (
         <main className="max-w-7xl mx-auto px-5 py-10 pb-24">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -935,6 +1224,7 @@ export default function InformerchApp() {
                   <thead>
                     <tr className="bg-zinc-950 text-white text-[11px] uppercase tracking-wider">
                       <th className="py-3.5 px-4">ID</th>
+                      <th className="py-3.5 px-4">Tanggal</th>
                       <th className="py-3.5 px-4">Tipe</th>
                       <th className="py-3.5 px-4">
                         {currentUser.role === 'CUSTOMER' ? 'Pemesan' : 'Customer / Employee'}
@@ -949,6 +1239,9 @@ export default function InformerchApp() {
                     {displayedOrders.map((ord) => (
                       <tr key={ord.order_id} className="hover:bg-zinc-50">
                         <td className="py-3.5 px-4 font-mono font-bold">#{ord.order_id}</td>
+                        <td className="py-3.5 px-4 text-xs text-zinc-600 whitespace-nowrap font-mono">
+                          {formatOrderDate(ord)}
+                        </td>
                         <td className="py-3.5 px-4">
                           <span
                             className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
@@ -970,7 +1263,7 @@ export default function InformerchApp() {
                           )}
                         </td>
                         <td className="py-3.5 px-4 text-zinc-600">{ord.met_name || '-'}</td>
-                        <td className="py-3.5 px-4 font-bold">
+                        <td className="py-3.5 px-4 font-bold whitespace-nowrap">
                           Rp {Number(ord.pay_sum || 0).toLocaleString('id-ID')}
                         </td>
                         <td className="py-3.5 px-4">
@@ -1330,7 +1623,7 @@ export default function InformerchApp() {
                   {!currentUser ? (
                     <div className="bg-zinc-100 border border-zinc-200 p-4 rounded-2xl text-center space-y-3">
                       <p className="text-xs font-semibold text-zinc-700">
-                        Login terlebih dahulu untuk menyelesaikan pesanan dan memilih metode pembayaran.
+                        Login terlebih dahulu agar keranjang tersimpan permanen di database dan bisa melanjutkan checkout.
                       </p>
                       <button
                         type="button"
