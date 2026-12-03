@@ -71,22 +71,82 @@ export async function PUT(request) {
 
     await connection.beginTransaction();
 
-    await connection.query(
-      `UPDATE product 
-       SET cat_id = ?, prod_name = ?, prod_desc = ?, prod_price = ?
-       WHERE prod_id = ?`,
-      [Number(cat_id), prod_name, prod_desc || null, Number(prod_price), Number(prod_id)]
-    );
+    if (prod_name !== undefined && cat_id !== undefined && prod_price !== undefined) {
+      await connection.query(
+        `UPDATE product 
+         SET cat_id = ?, prod_name = ?, prod_desc = ?, prod_price = ?
+         WHERE prod_id = ?`,
+        [Number(cat_id), prod_name, prod_desc || null, Number(prod_price), Number(prod_id)]
+      );
+    }
 
-    await connection.query(
-      `INSERT INTO stock (prod_id, st_qty, st_min)
-       VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE st_qty = VALUES(st_qty), st_min = VALUES(st_min)`,
-      [Number(prod_id), Number(st_qty || 0), Number(st_min || 5)]
-    );
+    if (st_qty !== undefined) {
+      await connection.query(
+        `INSERT INTO stock (prod_id, st_qty, st_min)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE st_qty = VALUES(st_qty), st_min = COALESCE(?, st_min)`,
+        [Number(prod_id), Math.max(0, Number(st_qty)), Number(st_min ?? 5), st_min !== undefined ? Number(st_min) : null]
+      );
+    }
 
     await connection.commit();
     return NextResponse.json({ message: 'Produk berhasil diperbarui' });
+  } catch (error) {
+    await connection.rollback();
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  } finally {
+    connection.release();
+  }
+}
+
+export async function PATCH(request) {
+  const connection = await pool.getConnection();
+  try {
+    const body = await request.json();
+    const { prod_id, st_qty, delta, st_min, cat_id, prod_name, prod_desc, prod_price } = body;
+
+    if (!prod_id) {
+      return NextResponse.json({ error: 'ID produk wajib disertakan' }, { status: 400 });
+    }
+
+    await connection.beginTransaction();
+
+    // Update detail produk jika dikirim
+    if (prod_name !== undefined) {
+      await connection.query(
+        `UPDATE product 
+         SET cat_id = COALESCE(?, cat_id),
+             prod_name = ?,
+             prod_desc = COALESCE(?, prod_desc),
+             prod_price = COALESCE(?, prod_price)
+         WHERE prod_id = ?`,
+        [
+          cat_id !== undefined ? Number(cat_id) : null,
+          prod_name,
+          prod_desc !== undefined ? prod_desc : null,
+          prod_price !== undefined ? Number(prod_price) : null,
+          Number(prod_id),
+        ]
+      );
+    }
+
+    // Update stok baik via nilai absolut (st_qty) maupun perubahan (+1 / -1 via delta)
+    if (st_qty !== undefined) {
+      await connection.query(
+        `INSERT INTO stock (prod_id, st_qty, st_min)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE st_qty = VALUES(st_qty)`,
+        [Number(prod_id), Math.max(0, Number(st_qty)), Number(st_min ?? 5)]
+      );
+    } else if (delta !== undefined) {
+      await connection.query(
+        `UPDATE stock SET st_qty = GREATEST(st_qty + ?, 0) WHERE prod_id = ?`,
+        [Number(delta), Number(prod_id)]
+      );
+    }
+
+    await connection.commit();
+    return NextResponse.json({ message: 'Stok berhasil diperbarui' });
   } catch (error) {
     await connection.rollback();
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -101,7 +161,6 @@ export async function DELETE(request) {
     const { searchParams } = new URL(request.url);
     let prodId = searchParams.get('prod_id') || searchParams.get('id');
 
-    // Antisipasi jika frontend mengirim prod_id lewat body JSON, bukan query param
     if (!prodId) {
       try {
         const body = await request.json();
