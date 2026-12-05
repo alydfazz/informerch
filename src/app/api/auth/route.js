@@ -40,7 +40,7 @@ export async function POST(request) {
 
     // 2. Login Employee (Pengurus)
     if (role === 'EMPLOYEE') {
-      if (passcode !== 'HMIF2026') {
+      if (passcode !== 'EMPLOYEE2026') {
         return NextResponse.json({ error: 'Kode akses pengurus tidak valid' }, { status: 401 });
       }
 
